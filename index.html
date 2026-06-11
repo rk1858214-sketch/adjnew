@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C Store Inventory System</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <section id="loginPage" class="login-wrap">
+    <div class="login-card">
+      <img class="login-logo" src="logo.jpg" alt="C Store Logo" />
+      <h1>C Store <span>Inventory</span></h1>
+      <div class="subtitle">يرجى تسجيل الدخول للمتابعة</div>
+      <div class="field">
+        <label>اكتب اسمك</label>
+        <input id="loginName" class="input" autocomplete="name" placeholder="مثال: محمد" />
+      </div>
+      <div class="field">
+        <label>كلمة المرور</label>
+        <input id="loginPass" class="input" type="password" placeholder="كلمة المرور" />
+      </div>
+      <button class="btn btn-primary btn-block" onclick="login()">دخول</button>
+      <div id="loginError" class="alert hidden">كلمة المرور غير صحيحة</div>
+      <div class="subtitle" style="margin-top:18px;font-size:13px">
+        الافتراضي: باسورد الموظف 1234 / باسورد الأدمن admin123
+      </div>
+    </div>
+  </section>
+
+  <main id="appPage" class="hidden">
+    <header class="app-header">
+      <div class="brand">
+        <img src="logo.jpg" alt="Logo" />
+        <div class="brand-title">C Store <span>Inventory</span></div>
+      </div>
+      <div class="top-actions">
+        <div class="user-chip">
+          <div class="avatar">👤</div>
+          <div>
+            <div id="headerUser" style="font-weight:900">---</div>
+            <div id="headerRole" class="muted" style="font-weight:800;font-size:13px">---</div>
+          </div>
+        </div>
+        <button class="btn btn-outline" onclick="logout()">تسجيل الخروج</button>
+      </div>
+    </header>
+
+    <section id="staffStartPage" class="container hidden">
+      <div class="hero-card">
+        <div class="scan-illustration">▥</div>
+        <h2>مرحبًا بك في نظام جرد المخزون</h2>
+        <p>اضغط على زر بداية الجرد للبدء في تسجيل المنتجات</p>
+        <button class="btn btn-primary btn-block" style="max-width:520px;margin:auto" onclick="goStaffScan()">▶ بداية الجرد</button>
+      </div>
+      <button class="last-card" onclick="openMyMovements()" style="cursor:pointer;width:100%;text-align:right">
+        <div class="last-icon">↺</div>
+        <div>
+          <h3>حركاتي</h3>
+          <div id="startLastText" class="muted">لا توجد حركات مسجلة بعد</div>
+        </div>
+      </button>
+    </section>
+
+    <section id="staffScanPage" class="container hidden">
+      <div class="top-actions" style="justify-content:space-between;margin-bottom:18px">
+        <button class="btn btn-danger" onclick="goStaffStart()">إنهاء الجرد</button>
+        <button class="btn btn-outline" onclick="openMyMovements()">↺ حركاتي</button>
+      </div>
+      <div class="scan-grid">
+        <div class="card" style="text-align:center">
+          <h2>مسح الباركود</h2>
+          <p class="muted">امسح الباركود أو اكتب اسم المنتج</p>
+          <input id="scanInput" class="input big-input" placeholder="امسح الباركود هنا..." onkeydown="scanKey(event)" oninput="liveSearch()" />
+          <div class="helper">يمكنك كتابة اسم المنتج أو جزء من الباركود</div>
+          <div id="searchResults" class="result-list hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="staffQtyPage" class="container hidden">
+      <div class="top-actions" style="justify-content:space-between;margin-bottom:18px">
+        <button class="btn btn-danger" onclick="goStaffStart()">إنهاء الجرد</button>
+        <button class="btn btn-outline" onclick="backToScan()">رجوع للباركود</button>
+      </div>
+      <div class="scan-grid">
+        <div class="card product-card">
+          <div class="panel-title">
+            <h2>بيانات المنتج</h2>
+            <span id="countStateTag" class="tag">---</span>
+          </div>
+          <div class="row"><div class="label">اسم المنتج:</div><div id="pName" class="value">---</div></div>
+          <div class="row"><div class="label">الباركود:</div><div id="pBarcode" class="value" style="color:var(--purple)">---</div></div>
+          <div class="row"><div class="label">القسم:</div><div id="pCategory" class="value">---</div></div>
+          <div class="row"><div class="label">كمية النظام:</div><div id="pSystemQty" class="value">---</div></div>
+          <div class="row"><div class="label">وحدة القياس:</div><div id="pUom" class="value">---</div></div>
+          <div class="row"><div class="label">إجمالي المجرد سابقًا:</div><div id="pPrevQty" class="value">---</div></div>
+        </div>
+        <div class="card">
+          <h2>اكتب الكمية الفعلية</h2>
+          <input id="qtyInput" class="input big-input" type="number" step="0.001" placeholder="اكتب الكمية هنا..." onkeydown="qtyKey(event)" />
+          <div class="helper">اضغط Enter بعد كتابة الكمية للحفظ والانتقال للحركة التالية</div>
+        </div>
+        <div id="saveSuccess" class="success-box hidden">تم حفظ الحركة بنجاح</div>
+        <button class="btn btn-outline" onclick="openMyMovements()" style="max-width:260px">↺ حركاتي</button>
+      </div>
+    </section>
+
+    <section id="adminPage" class="container hidden">
+      <div class="admin-grid" id="adminStats"></div>
+      <div class="admin-layout">
+        <aside class="side-tabs">
+          <button class="btn tab-btn active" data-tab="overview" onclick="setAdminTab('overview')">متابعة التشغيل</button>
+          <button class="btn tab-btn" data-tab="session" onclick="setAdminTab('session')">جلسة الجرد</button>
+          <button class="btn tab-btn" data-tab="upload" onclick="setAdminTab('upload')">رفع شيت المنتجات</button>
+          <button class="btn tab-btn" data-tab="movements" onclick="setAdminTab('movements')">تفاصيل الحركات</button>
+          <button class="btn tab-btn" data-tab="notCounted" onclick="setAdminTab('notCounted')">غير المجرد</button>
+          <button class="btn tab-btn" data-tab="zero" onclick="setAdminTab('zero')">منتجات الزيرو</button>
+          <button class="btn tab-btn" data-tab="shortage" onclick="setAdminTab('shortage')">منتجات العجز</button>
+          <button class="btn tab-btn" data-tab="over" onclick="setAdminTab('over')">منتجات الأوفر</button>
+          <button class="btn tab-btn" data-tab="financial" onclick="setAdminTab('financial')">التقرير المالي</button>
+          <button class="btn tab-btn" data-tab="settings" onclick="setAdminTab('settings')">الإعدادات</button>
+        </aside>
+        <section class="card admin-panel">
+          <div id="adminContent"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <section id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div id="modalContent"></div>
+    </div>
+  </section>
+
+<script src="app.js"></script>
+</body>
+</html>
